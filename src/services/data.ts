@@ -8,7 +8,7 @@ async function all<T>(table:string,columns:string,match?:{key:string;value:strin
 }
 export async function getProfile(id:string):Promise<Profile|null>{const {data,error}=await requireSupabase().from('profiles').select('id,full_name,role,is_active').eq('id',id).maybeSingle();if(error)throw error;return data as Profile|null;}
 export const memberColumns='id,user_id,name,initials,division,organization_role,jobdesk,education_responsibility,is_active';
-export const taskColumns='id,title,project_id,pic_id,deadline,priority,status,progress,created_at,updated_at,completed_at';
+export const taskColumns='id,title,description,expected_output,project_id,pic_id,deadline,priority,status,progress,created_at,updated_at,completed_at';
 export async function getWorkspace(profile:Profile):Promise<Workspace>{
   const [members,projects,tasks,agendas,notifications,audit]=await Promise.all([
     all<Member>('team_members',memberColumns),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at'),

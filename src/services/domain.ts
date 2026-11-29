@@ -6,7 +6,7 @@ export type Role = 'super_admin' | 'management' | 'pic';
 export type Profile = {id:string;full_name:string;role:Role;is_active:boolean};
 export type Member = {id:string;user_id:string|null;name:string;initials:string;division:string;organization_role:string|null;jobdesk:string[];education_responsibility:string;is_active:boolean};
 export type Project = {id:string;name:string;pic_id:string;description:string;is_active:boolean};
-export type TaskDraft = {title:string;project_id:string;pic_id:string;deadline:string;priority:Priority;status:Status;progress:number};
+export type TaskDraft = {title:string;description?:string;expected_output?:string;project_id:string;pic_id:string;deadline:string;priority:Priority;status:Status;progress:number};
 export type Task = TaskDraft & {id:string;created_at:string;updated_at:string;completed_at:string|null};
 export type AgendaDraft = {title:string;date:string;time:string;location:string;pic_id:string|null};
 export type Agenda = AgendaDraft & {id:string;updated_at:string};
@@ -27,7 +27,7 @@ export function metrics(tasks:Task[],day=todayWib()){const completed=tasks.filte
 export function averageProgress(tasks:Task[]){const eligible=tasks.filter(t=>t.status!=='Cancelled');return eligible.length?Math.round(eligible.reduce((a,t)=>a+t.progress,0)/eligible.length):0;}
 export function normalizeProgress(status:Status,progress:number){if(status==='Completed')return 100;if(status==='Pending')return 0;return Math.max(0,Math.min(status==='Cancelled'?100:99,Math.round(progress||0)));}
 export function validateProgress(status:Status,progress:number){if(!statuses.includes(status)||!Number.isInteger(progress)||progress<0||progress>100)throw new Error('Status atau progres tidak valid.');if(normalizeProgress(status,progress)!==progress)throw new Error('Progres tidak sesuai status.');}
-export function validateTask(d:TaskDraft){if(!d.title.trim()||d.title.trim().length>200||!d.project_id||!d.pic_id||!validDate(d.deadline)||!priorities.includes(d.priority))throw new Error('Lengkapi judul, PIC, proyek, prioritas dan deadline yang valid.');validateProgress(d.status,d.progress);return {...d,title:d.title.trim()};}
+export function validateTask(d:TaskDraft){if(!d.title.trim()||d.title.trim().length>200||!d.project_id||!d.pic_id||!validDate(d.deadline)||!priorities.includes(d.priority))throw new Error('Lengkapi judul, PIC, proyek, prioritas dan deadline yang valid.');validateProgress(d.status,d.progress);if((d.description?.length??0)>10000||(d.expected_output?.length??0)>3000)throw new Error('Deskripsi atau output melebihi batas karakter.');return {...d,title:d.title.trim()};}
 export function picPatch(original:Task, role:Role,status:Status,progress:number){if(role!=='pic'||closed(original)||!['In Progress','In Review'].includes(status))throw new Error('PIC hanya dapat memperbarui progres tugas terbuka atau mengirim review.');validateProgress(status,progress);return {status,progress};}
 export type Filters={search:string;pic:string;project:string;status:string;from:string;to:string};
 export const initialFilters:Filters={search:'',pic:'',project:'',status:'',from:'',to:''};
