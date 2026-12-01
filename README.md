@@ -40,3 +40,14 @@ npm audit --omit=dev --audit-level=high
 ## Scope / limitations
 
 This is a full source-code package, not a verified production deployment. Offline syntax checks and unit tests are recorded in TESTING.md. Full dependency installation, real typecheck, Vite build, browser E2E, actual Supabase login/CRUD/RLS and file exports must still be tested in an environment with dependencies and authorized test accounts. No live changes to GitHub, Netlify or Supabase were performed. Do not enter sensitive business data until acceptance tests pass. Supabase RLS activation was seen in prior screenshots, but policy behavior must be independently tested.
+
+## V3 workflow preview — rollout and acceptance
+
+This branch updates the Team & PIC directory and the task/approval UX without changing the existing authentication, RLS, file storage, reports or calendar. It still uses the V2.3 deliverables schema. The role changes require a separate data update.
+
+- Back up the production database and repository. Test using a separate Supabase project before production.
+- Run the final handover SELECT in `supabase/upgrade_v3_responsibilities.sql` separately first. If open tasks remain assigned to the former division owner, management must decide their handover; the migration stops rather than silently reassigning tasks.
+- Run the complete SQL once in SQL Editor / Database, not Logs. Verify Ara owns PRJ-002 and Dephri owns PRJ-003; their existing Auth UUIDs and access roles remain unchanged. Jimmy, Ari, Nathan, Mas Kus and the archived member remain untouched.
+- Cross-division assignment uses the existing single accountable PIC model: choose project, then explicitly select the responsible PIC. Multiple collaborators, self-assignment, new notifications and additional RLS policies are not implemented here.
+- Run `npm run verify` and review dependency audit, then test the responsive Team view in both themes, search and expand jobdesk, task filters, creation and cross-division assignment. Use manager and two distinct PIC accounts to confirm own-task RLS, upload/download, submission to In Review, approval and revision. Confirm no PIC can approve or access another PIC's files. Check reports and calendar regression.
+- Approval and revision use existing status transitions and optimistic concurrency. Revision feedback is entered via existing Comments before returning work; it is not mandatory or atomic in this iteration. Production deploy only after acceptance. Netlify preview builds should use separate test credentials, not production credentials.
