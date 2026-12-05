@@ -32,16 +32,6 @@ export default function Login(){
   }
 
   return <main className="signin">
-    <section className="signin-visual" aria-label="JourneyFX Workspace">
-      <div className="signin-brand">
-        <img className="mark" src={asset('logo-journeyfx')} alt=""/>
-        <span>JourneyFX</span>
-      </div>
-      <div className="signin-caption">
-        <p>Ruang kerja tim</p>
-        <h2>Kerja tim,<br/>lebih terarah.</h2>
-      </div>
-    </section>
     <section className="signin-form" aria-label="Masuk ke workspace">
       <div className="signin-content">
         <div className="signin-wordmark">
@@ -56,8 +46,8 @@ export default function Login(){
           setRecover(false);
         }}/> : <>
           <div className="signin-heading">
-            <h1>Selamat datang.</h1>
-            <p>Masuk dengan akun internal untuk membuka workspace Anda.</p>
+            <h1>Masuk ke workspace</h1>
+            <p>Gunakan email dan password akun internal Anda.</p>
           </div>
           {notice&&<p role="status" className="signin-notice">{notice}</p>}
           <form onSubmit={submit}>
@@ -70,7 +60,7 @@ export default function Login(){
               </div>
             </div>
             {(error||supabaseConfigError)&&<p role="alert" className="errorbox">{error||supabaseConfigError}</p>}
-            <button className="primary signin-submit" disabled={busy||!supabase} type="submit">{busy?'Signing in…':'Sign in'}<ArrowRight size={17}/></button>
+            <button className="primary signin-submit" disabled={busy||!supabase} type="submit">{busy?'Sedang masuk…':'Masuk'}<ArrowRight size={17}/></button>
           </form>
           <button type="button" className="ghost signin-recover" disabled={busy||!supabase} onClick={()=>{
             setPassword('');
