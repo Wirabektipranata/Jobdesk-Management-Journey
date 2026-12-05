@@ -11,7 +11,7 @@ export const memberColumns='id,user_id,name,initials,division,organization_role,
 export const taskColumns='id,title,description,expected_output,project_id,pic_id,deadline,priority,status,progress,created_at,updated_at,completed_at';
 export async function getWorkspace(profile:Profile):Promise<Workspace>{
   const [members,projects,tasks,agendas,notifications,audit]=await Promise.all([
-    all<Member>('team_members',memberColumns),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at'),
+    all<Member>('team_members',memberColumns),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at,reminder_minutes'),
     import.meta.env.VITE_ENABLE_NOTIFICATIONS==='false'?Promise.resolve([]):all<Notification>('notifications','id,title,message,read_at,created_at'),
     isManager(profile.role)?all<Audit>('activity_logs','id,actor_id,table_name,record_id,action,created_at'):Promise.resolve([])]);
   return {members,projects,tasks,agendas,notifications:notifications.sort((a,b)=>b.created_at.localeCompare(a.created_at)),audit:audit.sort((a,b)=>b.created_at.localeCompare(a.created_at))};
