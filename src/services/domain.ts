@@ -8,7 +8,9 @@ export type Member = {id:string;user_id:string|null;name:string;initials:string;
 export type Project = {id:string;name:string;pic_id:string;description:string;is_active:boolean};
 export type TaskDraft = {title:string;description?:string;expected_output?:string;project_id:string;pic_id:string;deadline:string;priority:Priority;status:Status;progress:number};
 export type Task = TaskDraft & {id:string;created_at:string;updated_at:string;completed_at:string|null};
-export type AgendaDraft = {title:string;date:string;time:string;location:string;pic_id:string|null};
+export const agendaReminderMinutes = [15, 30, 60] as const;
+export type AgendaReminderMinutes = typeof agendaReminderMinutes[number];
+export type AgendaDraft = {title:string;date:string;time:string;location:string;pic_id:string|null;reminder_minutes?:AgendaReminderMinutes|null};
 export type Agenda = AgendaDraft & {id:string;updated_at:string};
 export type Notification = {id:string;title:string;message:string;read_at:string|null;created_at:string};
 export type Audit = {id:string;actor_id:string|null;table_name:string;record_id:string;action:string;created_at:string};
@@ -34,5 +36,9 @@ export const initialFilters:Filters={search:'',pic:'',project:'',status:'',from:
 export function filterTasks(tasks:Task[],f:Filters,day=todayWib()){return tasks.filter(t=>(!f.search||`${t.title} ${t.id}`.toLowerCase().includes(f.search.toLowerCase().trim()))&&(!f.pic||t.pic_id===f.pic)&&(!f.project||t.project_id===f.project)&&(!f.status||(f.status==='Overdue'?overdue(t,day):t.status===f.status))&&(!f.from||t.deadline>=f.from)&&(!f.to||t.deadline<=f.to));}
 export function monthGrid(month:string){const [y,m]=month.split('-').map(Number);const first=new Date(Date.UTC(y,m-1,1));const offset=(first.getUTCDay()+6)%7;return Array.from({length:42},(_,i)=>new Date(Date.UTC(y,m-1,1-offset+i)).toISOString().slice(0,10));}
 export function shiftMonth(month:string,delta:number){const [y,m]=month.split('-').map(Number);return new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,7);}
-export function validateAgenda(d:AgendaDraft){if(!d.title.trim()||d.title.trim().length>200||!validDate(d.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))throw new Error('Judul, tanggal atau jam agenda tidak valid.');return {...d,title:d.title.trim(),location:d.location.trim()};}
+export function validateAgenda(d:AgendaDraft){
+  if(!d.title.trim()||d.title.trim().length>200||!validDate(d.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))throw new Error('Judul, tanggal atau jam agenda tidak valid.');
+  if(d.reminder_minutes!=null&&(!d.pic_id||!agendaReminderMinutes.includes(d.reminder_minutes)))throw new Error('Pilih PIC dan waktu pengingat yang valid.');
+  return {...d,title:d.title.trim(),location:d.location.trim()};
+}
 export function errorMessage(e:unknown){return e instanceof Error?e.message:typeof e==='object'&&e&&'message' in e?String(e.message):'Operasi gagal. Silakan coba kembali.';}
