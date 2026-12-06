@@ -9,9 +9,22 @@ async function all<T>(table:string,columns:string,match?:{key:string;value:strin
 export async function getProfile(id:string):Promise<Profile|null>{const {data,error}=await requireSupabase().from('profiles').select('id,full_name,role,is_active').eq('id',id).maybeSingle();if(error)throw error;return data as Profile|null;}
 export const memberColumns='id,user_id,name,initials,division,organization_role,jobdesk,education_responsibility,is_active';
 export const taskColumns='id,title,description,expected_output,project_id,pic_id,deadline,priority,status,progress,created_at,updated_at,completed_at';
+async function getMembers(): Promise<Member[]> {
+  try {
+    return await all<Member>('team_members', `${memberColumns},daily_jobdesk`);
+  } catch (error) {
+    // Deployments can be rolled out before the jobdesk migration.
+    const databaseError = error as { code?: string; message?: string } | null;
+    if ((databaseError?.code === '42703' || databaseError?.code === 'PGRST204')
+        && databaseError.message?.includes('daily_jobdesk')) {
+      return all<Member>('team_members', memberColumns);
+    }
+    throw error;
+  }
+}
 export async function getWorkspace(profile:Profile):Promise<Workspace>{
   const [members,projects,tasks,agendas,notifications,audit]=await Promise.all([
-    all<Member>('team_members',memberColumns),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at,reminder_minutes'),
+    getMembers(),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at,reminder_minutes'),
     import.meta.env.VITE_ENABLE_NOTIFICATIONS==='false'?Promise.resolve([]):all<Notification>('notifications','id,title,message,read_at,created_at'),
     isManager(profile.role)?all<Audit>('activity_logs','id,actor_id,table_name,record_id,action,created_at'):Promise.resolve([])]);
   return {members,projects,tasks,agendas,notifications:notifications.sort((a,b)=>b.created_at.localeCompare(a.created_at)),audit:audit.sort((a,b)=>b.created_at.localeCompare(a.created_at))};
