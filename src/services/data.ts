@@ -1,6 +1,6 @@
 import { requireSupabase } from './supabase';
 import { isManager,validateTask,validateAgenda,picPatch } from './domain';
-import type {Profile,Member,Project,Task,Agenda,Notification,Audit,Workspace,TaskDraft,AgendaDraft,TaskUpdate,Comment} from './domain';
+import type {Profile,Member,Project,Task,Agenda,Notification,Audit,Workspace,TaskDraft,AgendaDraft,TaskUpdate,Comment,DailyTaskEntry,DailyTaskStatus} from './domain';
 // Deterministic paging below the default PostgREST row limit. No Local Storage data cache.
 async function all<T>(table:string,columns:string,match?:{key:string;value:string}):Promise<T[]>{
   const out:T[]=[];const size=200;const client=requireSupabase();
@@ -28,6 +28,28 @@ export async function getWorkspace(profile:Profile):Promise<Workspace>{
     import.meta.env.VITE_ENABLE_NOTIFICATIONS==='false'?Promise.resolve([]):all<Notification>('notifications','id,title,message,read_at,created_at'),
     isManager(profile.role)?all<Audit>('activity_logs','id,actor_id,table_name,record_id,action,created_at'):Promise.resolve([])]);
   return {members,projects,tasks,agendas,notifications:notifications.sort((a,b)=>b.created_at.localeCompare(a.created_at)),audit:audit.sort((a,b)=>b.created_at.localeCompare(a.created_at))};
+}
+export async function getDailyTasks(date: string): Promise<DailyTaskEntry[] | null> {
+  try {
+    return await all<DailyTaskEntry>(
+      'daily_task_entries', 'id,work_date,pic_id,activity,scheduled_for,expected_output,status,note,updated_at',
+      {key: 'work_date', value: date},
+    );
+  } catch (error) {
+    const databaseError = error as { code?: string; message?: string } | null;
+    if ((databaseError?.code === '42P01' || databaseError?.code === 'PGRST205')
+        && databaseError.message?.includes('daily_task_entries')) return null;
+    throw error;
+  }
+}
+export async function saveDailyTask(date: string, picId: string, activity: string,
+  status: DailyTaskStatus, note: string, expectedUpdatedAt: string | null): Promise<DailyTaskEntry> {
+  const {data, error} = await requireSupabase().rpc('save_daily_task', {
+    p_pic_id: picId, p_work_date: date, p_activity: activity, p_status: status,
+    p_note: note, p_expected_updated_at: expectedUpdatedAt,
+  }).single();
+  if (error) throw error;
+  return data as DailyTaskEntry;
 }
 export async function saveTask(profile:Profile,d:TaskDraft,old?:Task){
   const client=requireSupabase();

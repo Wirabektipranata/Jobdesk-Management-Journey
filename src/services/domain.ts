@@ -12,6 +12,25 @@ export type DailyJobdesk = {
   handover: string;
 };
 export type Member = {id:string;user_id:string|null;name:string;initials:string;division:string;organization_role:string|null;jobdesk:string[];daily_jobdesk?:DailyJobdesk|null;education_responsibility:string;is_active:boolean};
+export const dailyTaskStatusLabels = {
+  pending: 'Belum mulai',
+  in_progress: 'Dikerjakan',
+  completed: 'Selesai',
+  blocked: 'Terhambat',
+  skipped: 'Tidak dijadwalkan',
+} as const;
+export type DailyTaskStatus = keyof typeof dailyTaskStatusLabels;
+export type DailyTaskEntry = {
+  id: string;
+  work_date: string;
+  pic_id: string;
+  activity: string;
+  scheduled_for: string;
+  expected_output: string;
+  status: DailyTaskStatus;
+  note: string;
+  updated_at: string;
+};
 export type Project = {id:string;name:string;pic_id:string;description:string;is_active:boolean};
 export type TaskDraft = {title:string;description?:string;expected_output?:string;project_id:string;pic_id:string;deadline:string;priority:Priority;status:Status;progress:number};
 export type Task = TaskDraft & {id:string;created_at:string;updated_at:string;completed_at:string|null};

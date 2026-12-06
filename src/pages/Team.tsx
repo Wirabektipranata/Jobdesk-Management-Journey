@@ -48,7 +48,9 @@ export default function Team({data,profile}:{data:Workspace;profile:Profile}) {
   const openTasks = (member:Member)=>nav(`/tasks?pic=${encodeURIComponent(member.id)}`);
 
   return <>
-    <PageHead title="Team & PIC" sub={manager?'Pembagian tanggung jawab dan panduan kerja harian tim.':'Profil dan tanggung jawab Anda.'}/>
+    <PageHead title="Team & PIC" sub={manager?'Pembagian tanggung jawab dan panduan kerja harian tim.':'Profil dan tanggung jawab Anda.'}>
+      <button onClick={()=>nav('/daily-tasks')}>Buka Daily Tasks</button>
+    </PageHead>
     <div className="panel org-board">
       <div className="org-top"><h2>{websiteName}</h2></div>
       {lead&&<>
