@@ -1,1 +1,1 @@
-export const websiteName = 'Journey Management Monitoring';
+export const websiteName = 'Journey Management Dashboard';
