@@ -1,6 +1,6 @@
 import { requireSupabase } from './supabase';
 import { isManager,validateTask,validateAgenda,picPatch } from './domain';
-import type {Profile,Member,Project,Task,Agenda,Notification,Audit,Workspace,TaskDraft,AgendaDraft,TaskUpdate,Comment,DailyTaskEntry,DailyTaskStatus} from './domain';
+import type {Profile,Member,Project,Task,Agenda,Notification,Audit,Workspace,TaskDraft,AgendaDraft,TaskUpdate,Comment,DailyTaskEntry,DailyTaskReport,DailyTaskStatus} from './domain';
 // Deterministic paging below the default PostgREST row limit. No Local Storage data cache.
 async function all<T>(table:string,columns:string,match?:{key:string;value:string}):Promise<T[]>{
   const out:T[]=[];const size=200;const client=requireSupabase();
@@ -29,18 +29,26 @@ export async function getWorkspace(profile:Profile):Promise<Workspace>{
     isManager(profile.role)?all<Audit>('activity_logs','id,actor_id,table_name,record_id,action,created_at'):Promise.resolve([])]);
   return {members,projects,tasks,agendas,notifications:notifications.sort((a,b)=>b.created_at.localeCompare(a.created_at)),audit:audit.sort((a,b)=>b.created_at.localeCompare(a.created_at))};
 }
-export async function getDailyTasks(date: string): Promise<DailyTaskEntry[] | null> {
+export async function getDailyTasks(date: string): Promise<{entries: DailyTaskEntry[]; resultsReady: boolean} | null> {
+  const columns = 'id,work_date,pic_id,activity,scheduled_for,expected_output,status,note,updated_at';
+  const match = {key: 'work_date', value: date};
   try {
-    return await all<DailyTaskEntry>(
-      'daily_task_entries', 'id,work_date,pic_id,activity,scheduled_for,expected_output,status,note,updated_at',
-      {key: 'work_date', value: date},
-    );
+    const entries = await all<DailyTaskEntry>('daily_task_entries', columns+',result_link,result_files', match);
+    return {entries, resultsReady: true};
   } catch (error) {
     const databaseError = error as { code?: string; message?: string } | null;
     if ((databaseError?.code === '42P01' || databaseError?.code === 'PGRST205')
         && databaseError.message?.includes('daily_task_entries')) return null;
+    if ((databaseError?.code === '42703' || databaseError?.code === 'PGRST204')
+        && /\bresult_(link|files)\b/.test(databaseError.message ?? '')) {
+      const entries = await all<DailyTaskEntry>('daily_task_entries', columns, match);
+      return {entries, resultsReady: false};
+    }
     throw error;
   }
+}
+export function getDailyTaskReports(date: string): Promise<DailyTaskReport[]> {
+  return all<DailyTaskReport>('daily_task_reports', 'id,pic_id,scheduled,completed,blocked,score', {key: 'work_date', value: date});
 }
 export async function saveDailyTask(date: string, picId: string, activity: string,
   status: DailyTaskStatus, note: string, expectedUpdatedAt: string | null): Promise<DailyTaskEntry> {

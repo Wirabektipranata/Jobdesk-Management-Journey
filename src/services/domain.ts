@@ -20,6 +20,7 @@ export const dailyTaskStatusLabels = {
   skipped: 'Tidak dijadwalkan',
 } as const;
 export type DailyTaskStatus = keyof typeof dailyTaskStatusLabels;
+export type Attachment = {name: string; path: string};
 export type DailyTaskEntry = {
   id: string;
   work_date: string;
@@ -30,6 +31,16 @@ export type DailyTaskEntry = {
   status: DailyTaskStatus;
   note: string;
   updated_at: string;
+  result_link?: string;
+  result_files?: Attachment[];
+};
+export type DailyTaskReport = {
+  id: string;
+  pic_id: string;
+  scheduled: number;
+  completed: number;
+  blocked: number;
+  score: number | null;
 };
 export type Project = {id:string;name:string;pic_id:string;description:string;is_active:boolean};
 export type TaskDraft = {title:string;description?:string;expected_output?:string;project_id:string;pic_id:string;deadline:string;priority:Priority;status:Status;progress:number};
