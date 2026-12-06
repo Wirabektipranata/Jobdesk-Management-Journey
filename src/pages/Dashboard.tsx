@@ -1,6 +1,74 @@
 import {useNavigate} from 'react-router-dom';
-import {ArrowRight} from 'lucide-react';
-import {asset,PageHead,Kpis,Distribution,Progress,Empty,StatusBadge} from '../components/ui';
-import {metrics,averageProgress,todayWib,overdue} from '../services/domain';
+import {ArrowRight,CalendarDays,ClipboardList} from 'lucide-react';
+import {Kpis,Distribution,Progress,Empty,StatusBadge} from '../components/ui';
+import {metrics,averageProgress,todayWib,overdue,closed} from '../services/domain';
 import type {Workspace,Profile} from '../services/domain';
-export default function Dashboard({data,profile}:{data:Workspace;profile:Profile}){const nav=useNavigate();const m=metrics(data.tasks);const projects=data.projects.filter(p=>p.is_active);const queue=data.tasks.filter(t=>overdue(t)||t.priority==='Urgent'&&t.status!=='Completed'&&t.status!=='Cancelled').sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,6);return <><PageHead title="Executive overview" sub="Monitor pekerjaan, prioritas dan tanggung jawab tim."/><div className="hero"><div className="brand-hero"><img src={asset('banner-journeyfx')} alt="JourneyFX"/><div className="brand-meta"><span>ENTERPRISE MANAGEMENT SYSTEM</span><span>TRADE THE JOURNEY</span></div></div><div className="panel assistant-hero"><div className="assistant-copy"><span className="overline">Journey Assistant</span><h2>Selamat datang, {profile.full_name}</h2><p>{m.late?`${m.late} tugas terlambat perlu perhatian.`:'Tidak ada tugas terlambat dalam akses Anda.'}</p><button onClick={()=>nav('/tasks?status=Overdue')}>Priority queue <ArrowRight size={15}/></button></div><img className="robo-hero-img" src={asset(m.late?'warn':'wave')} alt=""/></div></div><Kpis tasks={data.tasks}/><div className="split"><Distribution tasks={data.tasks}/><section className="panel"><div className="phead spread"><div><h2>Project progress</h2><p>{projects.length} proyek aktif dalam akses Anda</p></div></div><div className="pad bars">{projects.map(p=><div key={p.id}><div className="spread"><span>{p.name}</span><Progress value={averageProgress(data.tasks.filter(t=>t.project_id===p.id))}/></div><span className="small">{data.members.find(x=>x.id===p.pic_id)?.name??p.pic_id}</span></div>)}{!projects.length&&<Empty/>}</div></section></div><div className="split"><section className="panel"><div className="phead spread"><h2>Priority queue</h2><button onClick={()=>nav('/tasks')}>All tasks</button></div>{queue.length?<div className="tablewrap"><table><thead><tr><th>Task</th><th>Deadline</th><th>Status</th></tr></thead><tbody>{queue.map(t=><tr key={t.id}><td className="taskname">{t.title}</td><td>{t.deadline}</td><td><StatusBadge task={t}/></td></tr>)}</tbody></table></div>:<Empty text="Belum ada pekerjaan prioritas."/>}</section><section className="panel"><div className="phead spread"><h2>Upcoming agenda</h2><button onClick={()=>nav('/calendar')}>Calendar</button></div><div className="pad">{data.agendas.filter(a=>a.date>=todayWib()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5).map(a=><div className="event" key={a.id}><div className="datebox"><strong>{a.date.slice(8)}</strong><span className="small">{a.date.slice(0,7)}</span></div><div><strong>{a.title}</strong><p>{a.time.slice(0,5)} WIB · {a.location||'—'}</p></div></div>)}{!data.agendas.some(a=>a.date>=todayWib())&&<Empty text="Belum ada agenda mendatang."/>}</div></section></div></>}
+
+const agendaMonth=new Intl.DateTimeFormat('id-ID',{month:'short',timeZone:'UTC'});
+const dashboardDate=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
+
+export default function Dashboard({data,profile}:{data:Workspace;profile:Profile}){
+  const nav=useNavigate();
+  const today=todayWib();
+  const summary=metrics(data.tasks,today);
+  const projects=data.projects.filter(p=>p.is_active);
+  const queue=data.tasks
+    .filter(t=>overdue(t,today)||t.priority==='Urgent'&&!closed(t))
+    .sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,6);
+  const upcoming=data.agendas.filter(a=>a.date>=today)
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
+
+  return <div className="overview">
+    <div className="pagehead overview-head">
+      <div>
+        <div className="overview-date"><CalendarDays size={15}/><time dateTime={today}>{dashboardDate.format(new Date())}</time></div>
+        <h1>Ringkasan workspace</h1>
+        <p>Selamat datang, {profile.full_name}.</p>
+      </div>
+      <div className="tools overview-actions">
+        <button onClick={()=>nav('/calendar')}><CalendarDays size={16}/> Agenda</button>
+        <button className="primary" onClick={()=>nav(summary.late?'/tasks?status=Overdue':'/tasks')}>Lihat tugas <ArrowRight size={16}/></button>
+      </div>
+    </div>
+
+    <Kpis tasks={data.tasks}/>
+
+    <div className="overview-grid">
+      <section className="panel overview-priority">
+        <div className="phead spread">
+          <div><h2>Tugas prioritas</h2><p>Terlambat atau berprioritas mendesak.</p></div>
+          <button className="ghost" onClick={()=>nav('/tasks')}>Semua tugas <ArrowRight size={15}/></button>
+        </div>
+        {queue.length ? <div className="tablewrap"><table>
+          <thead><tr><th>Tugas</th><th>Tenggat</th><th>Status</th></tr></thead>
+          <tbody>{queue.map(t=><tr key={t.id}>
+            <td className="taskname">{t.title}</td><td>{t.deadline}</td><td><StatusBadge task={t}/></td>
+          </tr>)}</tbody>
+        </table></div> : <div className="overview-empty"><ClipboardList size={20}/><p>Belum ada tugas prioritas.</p></div>}
+      </section>
+
+      <section className="panel overview-agenda">
+        <div className="phead spread">
+          <div><h2>Agenda mendatang</h2><p>Waktu Indonesia Barat</p></div>
+          <button className="ghost" onClick={()=>nav('/calendar')} aria-label="Buka kalender"><ArrowRight size={17}/></button>
+        </div>
+        {upcoming.length ? <div className="pad">{upcoming.map(a=><div className="event" key={a.id}>
+          <time className="datebox" dateTime={a.date}><strong>{a.date.slice(8)}</strong><span className="small">{agendaMonth.format(new Date(a.date+'T00:00:00Z'))}</span></time>
+          <div><strong>{a.title}</strong><p>{a.time.slice(0,5)} WIB{a.location&&` · ${a.location}`}</p></div>
+        </div>)}</div> : <div className="overview-empty"><CalendarDays size={20}/><p>Belum ada agenda mendatang.</p></div>}
+      </section>
+
+      <Distribution tasks={data.tasks}/>
+      <section className="panel">
+        <div className="phead spread">
+          <div><h2>Progres proyek</h2><p>{projects.length} proyek aktif dalam akses Anda</p></div>
+          <button className="ghost" onClick={()=>nav('/projects')} aria-label="Buka proyek"><ArrowRight size={17}/></button>
+        </div>
+        <div className="pad bars">{projects.map(p=><div key={p.id}>
+          <div className="spread"><span>{p.name}</span><Progress value={averageProgress(data.tasks.filter(t=>t.project_id===p.id))}/></div>
+          <span className="small">{data.members.find(x=>x.id===p.pic_id)?.name??p.pic_id}</span>
+        </div>)}{!projects.length&&<Empty text="Belum ada proyek aktif."/>}</div>
+      </section>
+    </div>
+  </div>;
+}

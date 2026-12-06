@@ -1,0 +1,10 @@
+{
+  "name": "journeyfx-agenda-reminders",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": false,
+  "keep_vars": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}
