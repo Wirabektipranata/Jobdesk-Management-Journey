@@ -3,6 +3,7 @@ import type {FormEvent} from 'react';
 import {ArrowRight,Eye,EyeOff,LockKeyhole} from 'lucide-react';
 import {supabase,supabaseConfigError} from '../services/supabase';
 import {asset} from '../components/ui';
+import {websiteName} from '../services/branding';
 import PasswordRecovery from './PasswordRecovery';
 
 export default function Login(){
@@ -36,7 +37,7 @@ export default function Login(){
       <div className="signin-content">
         <div className="signin-wordmark">
           <img className="mark" src={asset('logo-journeyfx')} alt=""/>
-          <strong>JourneyFX Workspace</strong>
+          <strong>{websiteName}</strong>
         </div>
         {recover ? <PasswordRecovery initialEmail={email} onBack={(address,info)=>{
           setEmail(address);

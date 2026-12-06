@@ -1,6 +1,6 @@
 import { requireSupabase } from './supabase';
 import { isManager,validateTask,validateAgenda,picPatch } from './domain';
-import type {Profile,Member,Project,Task,Agenda,Notification,Audit,Workspace,TaskDraft,AgendaDraft,TaskUpdate,Comment} from './domain';
+import type {Profile,Member,Project,Task,Agenda,Notification,Audit,Workspace,TaskDraft,AgendaDraft,TaskUpdate,Comment,DailyTaskEntry,DailyTaskReport,DailyTaskStatus} from './domain';
 // Deterministic paging below the default PostgREST row limit. No Local Storage data cache.
 async function all<T>(table:string,columns:string,match?:{key:string;value:string}):Promise<T[]>{
   const out:T[]=[];const size=200;const client=requireSupabase();
@@ -9,12 +9,55 @@ async function all<T>(table:string,columns:string,match?:{key:string;value:strin
 export async function getProfile(id:string):Promise<Profile|null>{const {data,error}=await requireSupabase().from('profiles').select('id,full_name,role,is_active').eq('id',id).maybeSingle();if(error)throw error;return data as Profile|null;}
 export const memberColumns='id,user_id,name,initials,division,organization_role,jobdesk,education_responsibility,is_active';
 export const taskColumns='id,title,description,expected_output,project_id,pic_id,deadline,priority,status,progress,created_at,updated_at,completed_at';
+async function getMembers(): Promise<Member[]> {
+  try {
+    return await all<Member>('team_members', `${memberColumns},daily_jobdesk`);
+  } catch (error) {
+    // Deployments can be rolled out before the jobdesk migration.
+    const databaseError = error as { code?: string; message?: string } | null;
+    if ((databaseError?.code === '42703' || databaseError?.code === 'PGRST204')
+        && databaseError.message?.includes('daily_jobdesk')) {
+      return all<Member>('team_members', memberColumns);
+    }
+    throw error;
+  }
+}
 export async function getWorkspace(profile:Profile):Promise<Workspace>{
   const [members,projects,tasks,agendas,notifications,audit]=await Promise.all([
-    all<Member>('team_members',memberColumns),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at,reminder_minutes'),
+    getMembers(),all<Project>('projects','id,name,pic_id,description,is_active'),all<Task>('tasks',taskColumns),all<Agenda>('agendas','id,title,date,time,location,pic_id,updated_at,reminder_minutes'),
     import.meta.env.VITE_ENABLE_NOTIFICATIONS==='false'?Promise.resolve([]):all<Notification>('notifications','id,title,message,read_at,created_at'),
     isManager(profile.role)?all<Audit>('activity_logs','id,actor_id,table_name,record_id,action,created_at'):Promise.resolve([])]);
   return {members,projects,tasks,agendas,notifications:notifications.sort((a,b)=>b.created_at.localeCompare(a.created_at)),audit:audit.sort((a,b)=>b.created_at.localeCompare(a.created_at))};
+}
+export async function getDailyTasks(date: string): Promise<{entries: DailyTaskEntry[]; resultsReady: boolean} | null> {
+  const columns = 'id,work_date,pic_id,activity,scheduled_for,expected_output,status,note,updated_at';
+  const match = {key: 'work_date', value: date};
+  try {
+    const entries = await all<DailyTaskEntry>('daily_task_entries', columns+',result_link,result_files', match);
+    return {entries, resultsReady: true};
+  } catch (error) {
+    const databaseError = error as { code?: string; message?: string } | null;
+    if ((databaseError?.code === '42P01' || databaseError?.code === 'PGRST205')
+        && databaseError.message?.includes('daily_task_entries')) return null;
+    if ((databaseError?.code === '42703' || databaseError?.code === 'PGRST204')
+        && /\bresult_(link|files)\b/.test(databaseError.message ?? '')) {
+      const entries = await all<DailyTaskEntry>('daily_task_entries', columns, match);
+      return {entries, resultsReady: false};
+    }
+    throw error;
+  }
+}
+export function getDailyTaskReports(date: string): Promise<DailyTaskReport[]> {
+  return all<DailyTaskReport>('daily_task_reports', 'id,pic_id,scheduled,completed,blocked,score', {key: 'work_date', value: date});
+}
+export async function saveDailyTask(date: string, picId: string, activity: string,
+  status: DailyTaskStatus, note: string, expectedUpdatedAt: string | null): Promise<DailyTaskEntry> {
+  const {data, error} = await requireSupabase().rpc('save_daily_task', {
+    p_pic_id: picId, p_work_date: date, p_activity: activity, p_status: status,
+    p_note: note, p_expected_updated_at: expectedUpdatedAt,
+  }).single();
+  if (error) throw error;
+  return data as DailyTaskEntry;
 }
 export async function saveTask(profile:Profile,d:TaskDraft,old?:Task){
   const client=requireSupabase();
