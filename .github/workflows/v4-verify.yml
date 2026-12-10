@@ -1,0 +1,63 @@
+name: JourneyFX V4 - isolated verification
+
+on:
+  push:
+    branches: [upgrade/v4-multi-organization]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'push' || github.head_ref == 'upgrade/v4-multi-organization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_SUPABASE_URL: ''
+      VITE_SUPABASE_ANON_KEY: ''
+      VITE_DEMO_MODE: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify staging preflight rejects missing configuration
+        run: |
+          if node scripts/v4-staging-preflight.mjs; then
+            echo 'Expected preflight to reject missing configuration'
+            exit 1
+          fi
+      - name: Verify staging preflight with synthetic values
+        env:
+          EXPECTED_STAGING_PROJECT_REF: aaaaaaaaaaaaaaaaaaaa
+          PRODUCTION_PROJECT_REF: bbbbbbbbbbbbbbbbbbbb
+          VITE_SUPABASE_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_synthetic_test
+        run: |
+          node scripts/v4-staging-preflight.mjs
+          if VITE_SUPABASE_URL=https://bbbbbbbbbbbbbbbbbbbb.supabase.co node scripts/v4-staging-preflight.mjs; then
+            echo 'Expected preflight to reject production URL'
+            exit 1
+          fi
+          if VITE_SUPABASE_ANON_KEY=sb_secret_synthetic_test node scripts/v4-staging-preflight.mjs; then
+            echo 'Expected preflight to reject privileged keys'
+            exit 1
+          fi
+      - name: Verify application
+        run: npm run verify
+      - name: Smoke test SPA routes without backend
+        run: |
+          test -s dist/index.html
+          npm run preview -- --port 4173 --strictPort > /tmp/journeyfx-preview.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://localhost:4173/ -o /tmp/jfx-index.html
+          curl --fail --silent --show-error http://localhost:4173/login -o /tmp/jfx-login.html
+          cmp /tmp/jfx-index.html /tmp/jfx-login.html
